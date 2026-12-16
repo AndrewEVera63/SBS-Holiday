@@ -15,6 +15,8 @@
     .draw-stage.player-spinning{border:3px solid var(--gold);box-shadow:0 0 0 5px #eabf6733;overflow:hidden}.draw-stage.player-spinning .item{animation:drawFlip .18s ease-in-out infinite alternate}.draw-stage.player-revealed{border:3px solid var(--gold);box-shadow:0 0 22px #eabf6780}.draw-stage.player-revealed .item{animation:drawReveal .55s ease-out both}@keyframes drawFlip{to{transform:translateY(-7px) scale(.95);opacity:.55}}@keyframes drawReveal{from{transform:scale(.65) rotate(-5deg);opacity:.2}to{transform:scale(1) rotate(0);opacity:1}}
     .ready-badge{font-size:11px;font-weight:800;padding:5px 9px;border-radius:999px;background:#f9e8dc;color:#913b35}.ready-badge.yes{background:#dcefe0;color:#23604c}.announcement-overlay{z-index:35}.announcement-popup{border:3px solid var(--gold);color:var(--green);overflow-wrap:anywhere}.announcement-popup p{font-size:clamp(18px,3vw,24px);line-height:1.4;margin:14px 0 0}.announcement-popup strong{color:#9a343a;letter-spacing:.08em;font-size:12px;text-transform:uppercase}
     .sound-toggle{position:absolute;right:24px;top:40px;z-index:2;border:1px solid #d9bd77;border-radius:999px;background:#fffaf0;color:#103f37;padding:9px 13px;font-weight:800;display:flex;align-items:center;gap:7px}.sound-toggle:focus-visible{outline:3px solid #fff;outline-offset:3px}.snowfall{position:fixed;inset:0;pointer-events:none;z-index:10;overflow:hidden}.snowfall span{position:absolute;top:-30px;color:#fff;opacity:.35;font-size:18px;animation:snowdrift 12s linear infinite;left:var(--x);animation-delay:var(--delay);animation-duration:var(--duration)}@keyframes snowdrift{to{transform:translate(35px,105vh) rotate(180deg)}}@media(max-width:760px){.sound-toggle{top:37px;right:16px;font-size:12px;padding:7px 10px}.hero{padding-top:55px}.snowfall span:nth-child(n+7){display:none}}@media(prefers-reduced-motion:reduce){.snowfall{display:none}}
+    /* Live data changes should not replay the page entrance animation. */
+    #app.has-rendered .panel{animation:none!important}
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
@@ -29,6 +31,8 @@
     let channel = null;
     let refreshInProgress = false;
     let refreshAgain = false;
+    let lastSnapshot = '';
+    let realtimeRefreshTimer = null;
 
     const columns = ['record_type', 'record_key', 'name', 'client_id', 'payload', 'updated_at'];
     const clean = row => Object.fromEntries(columns
@@ -46,7 +50,14 @@
           .select('*')
           .order('updated_at', { ascending: true });
         if (error) throw error;
-        handler.onDataChanged((data || []).map(mapRow));
+        const rows = (data || []).map(mapRow);
+        const snapshot = JSON.stringify(rows);
+        // Ignore duplicate snapshots caused by both the local save and the
+        // Supabase realtime event arriving for the same database change.
+        if (snapshot !== lastSnapshot) {
+          lastSnapshot = snapshot;
+          handler.onDataChanged(rows);
+        }
         return true;
       } catch (error) {
         console.error('Could not refresh festival records:', error);
@@ -67,7 +78,12 @@
           channel = client.channel('festival-records-live')
             .on('postgres_changes', {
               event: '*', schema: 'public', table: 'festival_records'
-            }, () => refresh())
+            }, () => {
+              // Batch bursts of row events into one refresh instead of
+              // rebuilding every player's screen repeatedly.
+              clearTimeout(realtimeRefreshTimer);
+              realtimeRefreshTimer = setTimeout(() => refresh(), 120);
+            })
             .subscribe((status) => {
               if (status === 'SUBSCRIBED') refresh();
               if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -262,6 +278,10 @@ function validClaim(row,g){let c=choiceFor(row,g);if(c===null)return false;let i
 function icon(name){return `<i data-lucide="${name}" style="width:16px;height:16px"></i>`}
 function render(){
  if(!ready)return;
+ const scrollY=window.scrollY;
+ const savedFields={};
+ app.querySelectorAll('input[id],textarea[id],select[id]').forEach(el=>{savedFields[el.id]=el.value});
+ const focusedId=document.activeElement?.id||'';
  const g=game(),p=me(),host=activeHost(),isHost=owner();
  document.getElementById('hero-status').textContent=`${g.mode==='lobby'?'Waiting for the first game':g.mode==='bingo'?'Bingo is on':g.mode==='trivia'?'Trivia is on':'Winner celebration'} · Host: ${host?host.name:'not claimed'}`;
  document.getElementById('player-count').textContent=`${players().length}/${MAX_PLAYERS} players`;
@@ -269,11 +289,16 @@ function render(){
  else document.getElementById('stage-title').textContent=g.mode==='bingo'?'Holiday bingo':g.mode==='trivia'?'Holiday trivia':'We have a winner!';
  let html='';
  if(!p&&!isHost&&(g.started||g.mode!=='lobby'))html=`<section class="panel canva-panel" role="status"><span class="tag canva-tag">GAME IN PROGRESS</span><h3 style="margin-top:18px">The game has already started</h3><p class="small">Joining is closed for this event. Ask the host to reset the whole event before joining a new game.</p></section>`;
- else if(!p&&!isHost)html=`<div class="grid"><section class="panel canva-panel"><span class="tag canva-tag">JOIN THE FUN</span><h3 style="margin-top:18px;color:#183b35;text-align:start;direction:ltr;letter-spacing:-0.007em;font-size:21px;line-height:1.1;line-height:round(down, 1.1em, 1px);font-family:'YAFdJpU7Kkk,0'"><canva-richtext style="display:contents"><span style="font-weight:700;font-kerning:normal">Play the Game</span></canva-richtext></h3><p class="small" style="color:#657a71;text-align:start;direction:ltr;font-size:13px;line-height:1.5;line-height:round(down, 1.5em, 1px);font-family:'YAD1aU3sLnI,0'"><canva-richtext style="display:contents"><span style="font-kerning:normal">Enter a display name to play on this device. Best with 5–10 players; up to 25 can join. The host can start with fewer than five.</span><span style="white-space:pre-wrap;font-kerning:normal"> </span></canva-richtext></p><label class="field" for="join-name">Your name<input id="join-name" class="canva-input" maxlength="28" placeholder="e.g. Taylor"></label><div class="row" style="margin-top:16px"><button id="join-btn" class="button canva-button" ${players().length>=MAX_PLAYERS?'disabled':''}>${players().length>=MAX_PLAYERS?'Room full · 25 players':`Join as player ${icon('arrow-right')}`}</button></div></section><section class="panel soft canva-panel"><span class="tag canva-tag" style="color:#23604c;text-align:start;direction:ltr;text-transform:uppercase;letter-spacing:0.07em;font-size:11px;line-height:1.273;line-height:round(down, 1.273em, 1px);font-family:'YAD1aU3sLnI,0'"><canva-richtext style="display:contents"><span style="font-weight:800;font-kerning:normal">HOST the game</span></canva-richtext></span><h3 style="margin-top:18px;color:#183b35;text-align:start;direction:ltr;letter-spacing:-0.008em;font-size:21px;line-height:1.1;line-height:round(down, 1.1em, 1px);font-family:'YAFdJpU7Kkk,0'"><canva-richtext style="display:contents"><span style="font-weight:700;font-kerning:normal">Run the Show</span></canva-richtext></h3><p class="small">${host?`${esc(host.name)} is hosting this event. Only one host position is shown at a time.`:'No host yet. Claim the host position to choose games and run the rounds.'}</p>${host?'':`<label class="field" for="host-name">Host name<input id="host-name" class="canva-input" maxlength="28" placeholder="Your name"></label><button id="claim-btn" class="button secondary canva-button" style="margin-top:16px">Claim host position</button>`}</section></div>`;
+ else if(!p&&!isHost)html=`<div class="grid"><section class="panel canva-panel"><span class="tag canva-tag">JOIN THE FUN</span><h3 style="margin-top:18px;color:#183b35;text-align:start;direction:ltr;letter-spacing:-0.007em;font-size:21px;line-height:1.1;line-height:round(down, 1.1em, 1px);font-family:'YAFdJpU7Kkk,0'"><canva-richtext style="display:contents"><span style="font-weight:700;font-kerning:normal">Play the Game</span></canva-richtext></h3><p class="small" style="color:#657a71;text-align:start;direction:ltr;font-size:13px;line-height:1.5;line-height:round(down, 1.5em, 1px);font-family:'YAD1aU3sLnI,0'"><canva-richtext style="display:contents"><span style="font-kerning:normal">Enter a display name to play on this device. </span><span style="white-space:pre-wrap;font-kerning:normal"> </span></canva-richtext></p><label class="field" for="join-name">Your name<input id="join-name" class="canva-input" maxlength="28" placeholder="e.g. Taylor"></label><div class="row" style="margin-top:16px"><button id="join-btn" class="button canva-button" ${players().length>=MAX_PLAYERS?'disabled':''}>${players().length>=MAX_PLAYERS?'Room full · 25 players':`Join as player ${icon('arrow-right')}`}</button></div></section><section class="panel soft canva-panel"><span class="tag canva-tag" style="color:#23604c;text-align:start;direction:ltr;text-transform:uppercase;letter-spacing:0.07em;font-size:11px;line-height:1.273;line-height:round(down, 1.273em, 1px);font-family:'YAD1aU3sLnI,0'"><canva-richtext style="display:contents"><span style="font-weight:800;font-kerning:normal">HOST the game</span></canva-richtext></span><h3 style="margin-top:18px;color:#183b35;text-align:start;direction:ltr;letter-spacing:-0.008em;font-size:21px;line-height:1.1;line-height:round(down, 1.1em, 1px);font-family:'YAFdJpU7Kkk,0'"><canva-richtext style="display:contents"><span style="font-weight:700;font-kerning:normal">Run the Show</span></canva-richtext></h3><p class="small">${host?`${esc(host.name)} is hosting this event. Only one host position is shown at a time.`:'No host yet. Claim the host position to choose games and run the rounds.'}</p>${host?'':`<label class="field" for="host-name">Host name<input id="host-name" class="canva-input" maxlength="28" placeholder="Your name"></label><button id="claim-btn" class="button secondary canva-button" style="margin-top:16px">Claim host position</button>`}</section></div>`;
  else {
  html=`<div class="grid"><div class="stack"><section class="panel canva-panel"><div class="row between"><div><span class="tag canva-tag">${esc(g.category)}</span><h3 style="margin-top:12px">${g.mode==='bingo'?'Choose a bingo card':g.mode==='trivia'?'Think fast, Bobcats!':g.mode==='winner'?'A round to remember':'Ready when you are'}</h3></div><span class="small">${isHost?'HOST VIEW':`Playing as ${esc(p.name)}`}</span></div>${mainContent(g,p,isHost)}</section></div><aside class="stack">${isHost?hostControls(g):`${!host?`<section class="panel soft canva-panel"><h3>Host position available</h3><p class="small">The previous host has left or their session expired. Become host to keep the festival going.</p><button id="become-host" class="button canva-button">Become host</button></section>`:''}${playerSidebar(g,p)}`}</aside></div>`;
  }
- app.innerHTML=html;overlay.innerHTML=overlayContent(g,p,isHost);renderAnnouncement();wire(g,p,isHost);if(p&&!isHost&&g.mode==='bingo')syncPlayerDraw(g,p);if(window.lucide)lucide.createIcons()
+ app.innerHTML=html;
+ app.classList.add('has-rendered');
+ app.querySelectorAll('input[id],textarea[id],select[id]').forEach(el=>{if(Object.prototype.hasOwnProperty.call(savedFields,el.id))el.value=savedFields[el.id]});
+ overlay.innerHTML=overlayContent(g,p,isHost);renderAnnouncement();wire(g,p,isHost);if(p&&!isHost&&g.mode==='bingo')syncPlayerDraw(g,p);if(window.lucide)lucide.createIcons();
+ if(focusedId){const nextFocus=document.getElementById(focusedId);if(nextFocus)nextFocus.focus({preventScroll:true})}
+ window.scrollTo({top:scrollY,behavior:'instant'});
 }
 function renderAnnouncement(){const row=records.find(r=>r.record_type==='announcement'),a=pdata(row),root=document.getElementById('announcement-root');const visible=row&&a.text&&Number(a.expiresAt)>Date.now()&&me();const key=visible?row.__backendId+':'+a.expiresAt:'';if(root.dataset.key===key)return;root.dataset.key=key;root.innerHTML=visible?`<div class="overlay announcement-overlay" role="dialog" aria-modal="true" aria-labelledby="announcement-title" aria-describedby="announcement-message"><div class="modal announcement-popup canva-panel"><div style="font-size:48px" aria-hidden="true">🔔</div><strong>HOST ANNOUNCEMENT</strong><h2 id="announcement-title" style="margin-top:13px">A message from your host</h2><p id="announcement-message">${esc(a.text)}</p></div></div>`:''}
 function mainContent(g,p,isHost){
@@ -308,8 +333,8 @@ function overlayContent(g,p,isHost){
 }
 function wire(g,p,isHost){
  const $=id=>document.getElementById(id);
- $('join-btn')?.addEventListener('click',async e=>{if(game().started||game().mode!=='lobby')return notify('The game has already started. Joining is closed for this event.');let name=$('join-name').value.trim();if(!name)return notify('Please enter your name.');if(players().some(r=>r.name.toLowerCase()===name.toLowerCase()))return notify('That name is already in the room. Choose another.');if(players().length>=MAX_PLAYERS)return notify('The room is full (25 players).');if(await write('create',null,record('player',identity,name,identity,{marks:[],answers:{},ready:false}),e.currentTarget)){myName=name;render()}});
- async function claimHost(name,button){if(activeHost())return notify('Someone is already hosting.');const old=hostRow();const fields={name,client_id:identity,payload:'{}',updated_at:now()};const ok=old?await write('update',old,fields,button):await write('create',null,record('host','host',name,identity,{}),button);if(ok)render()}
+ $('join-btn')?.addEventListener('click',async e=>{if(game().started||game().mode!=='lobby')return notify('The game has already started. Joining is closed for this event.');let name=$('join-name').value.trim();if(!name)return notify('Please enter your name.');if(players().some(r=>r.name.toLowerCase()===name.toLowerCase()))return notify('That name is already in the room. Choose another.');if(players().length>=MAX_PLAYERS)return notify('The room is full (25 players).');if(await write('create',null,record('player',identity,name,identity,{marks:[],answers:{},ready:false}),e.currentTarget)){myName=name}});
+ async function claimHost(name,button){if(activeHost())return notify('Someone is already hosting.');const old=hostRow();const fields={name,client_id:identity,payload:'{}',updated_at:now()};if(old)await write('update',old,fields,button);else await write('create',null,record('host','host',name,identity,{}),button)}
  $('claim-btn')?.addEventListener('click',async e=>{let name=$('host-name').value.trim();if(!name)return notify('Please enter a host name.');await claimHost(name,e.currentTarget)});
  $('become-host')?.addEventListener('click',async e=>{if(!p)return;await claimHost(p.name,e.currentTarget)});
  $('ready-toggle')?.addEventListener('click',async e=>{if(!p)return;await savePlayer(p,{ready:!pdata(p).ready},e.currentTarget)});
