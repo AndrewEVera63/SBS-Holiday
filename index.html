@@ -216,6 +216,49 @@ const trivia={
  ["What are Texas State's school colors?","Maroon and gold",["Maroon and gold","Blue and silver","Green and white","Red and black"]],
  ["Which iconic TXST building overlooks the campus?","Old Main",["Old Main","The Alamo","State Capitol","Tower of London"]]]
 };
+
+// Build a 100-question bank for every category. The original editorial questions stay in
+// the bank; the remaining questions use distinct clues drawn from that category's entries.
+// The question IDs are stable so the game can remember which ones have already been used.
+const triviaBank={};
+const triviaNouns={
+ "Christmas music":"Christmas song",
+ "Holiday movies":"holiday movie",
+ "Holiday shows":"holiday show or special",
+ "Holiday things":"holiday item or tradition",
+ "SBS at TXST":"SBS or Texas State term",
+ "TXST spirit":"Texas State tradition or place"
+};
+function makeTriviaBank(){
+ for(const category of Object.keys(categories)){
+  const curated=(trivia[category]||[]).map((q,i)=>Object.assign([...q],{id:`${category}:curated:${i}`,difficulty:1+i}));
+  const items=categories[category];
+  const noun=triviaNouns[category]||"entry";
+  const generated=[];
+  const templates=[
+   clue=>`Which ${noun} has “${clue}” in its title or name?`,
+   clue=>`Find the ${noun} whose name includes the word “${clue}.”`,
+   clue=>`Which entry in ${category} is identified by the word “${clue}”?`
+  ];
+  // 32 entries × 3 different question phrasings = 96 unique questions.
+  items.slice(0,32).forEach((answer,itemIndex)=>{
+   const words=answer.replace(/[’']/g,"").split(/\s+/).filter(Boolean);
+   const clue=words.slice().sort((a,b)=>b.length-a.length)[0]||answer;
+   templates.forEach((makeQuestion,variant)=>{
+    const options=shuffle([answer,...items.filter(x=>x!==answer)]
+      .sort((a,b)=>((a.length*7+itemIndex*13)%37)-((b.length*7+itemIndex*13)%37))
+      .slice(0,3),itemIndex*97+variant*31+category.length);
+    generated.push(Object.assign([makeQuestion(clue),answer,options],{
+     id:`${category}:generated:${itemIndex}:${variant}`,
+     difficulty:Math.min(10,Math.floor((itemIndex*3+variant)/10)+1)
+    }));
+   });
+  });
+  // Exactly 100 questions per category: 4 original + 96 generated.
+  triviaBank[category]=[...curated,...generated].slice(0,100);
+ }
+}
+makeTriviaBank();
 const app=document.getElementById('app'),overlay=document.getElementById('overlay-root');
 const IDENTITY_STORAGE_KEY='sbs-holiday-showdown-client-id';
 function getPersistentIdentity(){
@@ -244,10 +287,14 @@ function tone(freq,start,duration,shape='sine',volume=.065){if(!soundEnabled)ret
 function sound(kind){if(!soundEnabled)return;const patterns={spin:[[440,0,.07],[550,.10,.07],[660,.20,.07]],draw:[[523,0,.12],[784,.13,.16],[1047,.30,.24]],tick:[[650,0,.09]],expired:[[440,0,.18],[330,.22,.28]],call:[[659,0,.13],[880,.16,.13],[1047,.33,.32]],approve:[[523,0,.14],[659,.15,.14],[784,.30,.14],[1047,.47,.38]],reject:[[440,0,.16],[349,.18,.16],[294,.37,.28]],winner:[[523,0,.16],[659,.17,.16],[784,.34,.16],[1047,.51,.16],[1318,.69,.42]]};(patterns[kind]||[]).forEach(([f,t,d])=>tone(f,t,d,kind==='spin'?'triangle':'sine'))}
 function soundChanges(g){const key=[g.round,g.mode,g.called.length,g.pending?.clientId||'',g.questionIndex,g.questionStarted,g.winner||''].join('|');if(lastSoundKey&&key!==lastSoundKey){const old=lastSoundKey.split('|');if(g.mode==='winner'&&old[1]!=='winner'){sound(old[3]?'approve':'winner')}else if(g.pending?.clientId&&!old[3])sound('call');else if(!g.pending&&old[3])sound(g.mode==='winner'?'approve':'reject');else if(g.called.length>Number(old[2])&&g.mode==='bingo')sound('draw');else if(g.mode==='trivia'&&g.questionIndex>Number(old[4]))sound('draw')}lastSoundKey=key}
 document.getElementById('sound-toggle').addEventListener('click',e=>{soundEnabled=!soundEnabled;const b=e.currentTarget;b.setAttribute('aria-pressed',String(soundEnabled));b.setAttribute('aria-label',soundEnabled?'Mute game sounds':'Enable game sounds');b.textContent=soundEnabled?'♫ Sound on':'♪ Sound off';if(soundEnabled)sound('draw')});
-const blank=()=>({mode:"lobby",started:false,category:"Holiday things",strategy:"line",called:[],pending:null,winner:null,nextChoice:null,questionIndex:-1,questionStarted:0,questionClosed:false,round:0});
-function triviaQuestion(g,index){const pool=trivia[g.category]||trivia['Holiday things'];return shuffle(pool,(g.round+1)*7919+g.category.length*997)[index%pool.length]}
+const blank=()=>({mode:"lobby",started:false,category:"Holiday things",strategy:"line",called:[],pending:null,winner:null,nextChoice:null,questionIndex:-1,questionStarted:0,questionClosed:false,round:0,triviaDeck:[],triviaUsed:{}});
+function triviaQuestion(g,index){
+  const pool=triviaBank[g.category]||triviaBank['Holiday things'];
+  const id=Array.isArray(g.triviaDeck)?g.triviaDeck[index]:undefined;
+  return pool.find(q=>q.id===id)||pool[index%pool.length];
+ }
 const answerKey=(g,index)=>`${g.round}:${index}`;
-const questionExpired=g=>g.questionIndex>=0&&Date.now()-g.questionStarted>=45000;
+const questionExpired=g=>g.questionIndex>=0&&Date.now()-g.questionStarted>=30000;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gameRow=()=>records.find(r=>r.record_type==='game');
 const HOST_LEASE_MS=180000;
@@ -315,7 +362,7 @@ function mainContent(g,p,isHost){
  return `${p?`<div class="cards-choice">${options.map((n,i)=>`<button class="choice canva-button ${selected===n?'active':''}" data-card="${n}" ${g.pending||g.called.length?'disabled':''}><strong>Card ${i+1}</strong><span>${selected===n?'Selected':g.called.length?'Selection closed':'Tap to choose'}</span></button>`).join('')}</div>`:'<p class="small">Players choose one of three cards. The draw begins when everyone is ready.</p>'}
  ${items?`<div class="bingo" aria-label="Your bingo card">${'BINGO'.split('').map(c=>`<div class="bingo-head">${c}</div>`).join('')}${items.map((v,i)=>`<button class="cell canva-button ${i===12?'free marked':marks.includes(i)?'marked':g.called.includes(v)?'available':''}" data-cell="${i}" ${i===12||g.pending||!g.called.includes(v)?'disabled':''} aria-label="${esc(v)}${marks.includes(i)?', marked':''}">${esc(v)}</button>`).join('')}</div><div class="row between" style="margin-top:16px"><span class="small">Rule: <strong>${ruleName[g.strategy]}</strong> · ${marks.length} marked</span><button id="bingo-btn" class="button gold canva-button" ${!validClaim(p,g)||g.pending?'disabled':''}>🎉 Call BINGO!</button></div>`:p?'<div class="notice" style="margin-top:16px">Choose one of your three cards before the first item is drawn.</div>':''}`;
  }
- let q=g.questionIndex>=0&&g.questionIndex<TRIVIA_LENGTH?triviaQuestion(g,g.questionIndex):null,remaining=Math.max(0,45-Math.floor((Date.now()-g.questionStarted)/1000)),closed=q&&questionExpired(g),answer=p?pdata(p).answers?.[answerKey(g,g.questionIndex)]:undefined;
+ let q=g.questionIndex>=0&&g.questionIndex<TRIVIA_LENGTH?triviaQuestion(g,g.questionIndex):null,remaining=Math.max(0,30-Math.floor((Date.now()-g.questionStarted)/1000)),closed=q&&questionExpired(g),answer=p?pdata(p).answers?.[answerKey(g,g.questionIndex)]:undefined;
  return `<div class="row between"><span class="tag canva-tag">${q?`QUESTION ${g.questionIndex+1} / ${TRIVIA_LENGTH}`:`10-QUESTION SHOW`}</span><span class="timer" id="timer">${q&&!closed?remaining+'s':q?'Time!':'—'}</span></div>${q?`<div class="question">${esc(q[0])}</div><div class="answers">${q[2].map((a,i)=>`<button class="answer canva-button ${answer===i?'selected':''} ${closed&&a===q[1]?'correct':''} ${closed&&answer===i&&a!==q[1]?'wrong':''}" data-answer="${i}" ${isHost||closed||answer!==undefined||g.pending?'disabled':''}>${String.fromCharCode(65+i)}. ${esc(a)}</button>`).join('')}</div>${closed?`<div class="notice" style="margin-top:16px"><strong>Answer:</strong> ${esc(q[1])}${p?` · ${answer===undefined?'No answer submitted':q[2][answer]===q[1]?'You got it!':'Better luck next time!'}`:''}</div>`:p&&answer!==undefined?'<p class="small">Answer locked in. The answer appears when time is up.</p>':''}`:'<div class="empty"><div class="icon">⭐</div><h3>Trivia is ready</h3><p class="small">The host will reveal the first question.</p></div>'}`;
 }
 function playerSidebar(g,p){
@@ -326,7 +373,7 @@ function scoreboard(g){return `<div class="players canva-list">${players().slice
 function hostControls(g){
  return `<section class="panel soft canva-panel"><span class="tag canva-tag">HOST CONTROL ROOM</span><h3 style="margin-top:14px">Set the scene</h3><label class="field" for="category-select">Category<select id="category-select" class="canva-dropdown" ${g.pending?'disabled':''}>${Object.keys(categories).map(x=>`<option ${g.category===x?'selected':''}>${esc(x)}</option>`).join('')}</select></label><label class="field" for="strategy-select" style="margin-top:12px">Bingo winning pattern<select id="strategy-select" class="canva-dropdown" ${g.pending?'disabled':''}>${Object.entries(ruleName).map(([k,v])=>`<option value="${k}" ${g.strategy===k?'selected':''}>${v}</option>`).join('')}</select></label><p class="small">Changing a category or pattern starts a fresh round.</p><div class="row"><button id="start-bingo" class="button canva-button" ${g.pending?'disabled':''}>${icon('grid-3x3')} Start bingo</button><button id="start-trivia" class="button secondary canva-button" ${g.pending?'disabled':''}>${icon('sparkles')} Start trivia</button></div></section>
  ${g.mode==='bingo'?`<section class="panel canva-panel"><h3>Lucky draw</h3><div class="draw-stage ${spin?'spinning':''}"><span class="eyebrow">THE NEXT ITEM</span><div class="item" id="spin-item">${esc(spinText||g.called.at(-1)||'Ready to spin?')}</div></div><button id="draw-btn" class="button gold canva-button" style="width:100%;margin-top:13px" ${spin||g.draw||g.pending||g.called.length>=categories[g.category].length||players().length===0||players().some(r=>choiceFor(r,g)===null)?'disabled':''}>${icon('refresh-cw')} Spin & draw</button><p class="small" id="card-readiness" style="margin:9px 0 0">${players().length===0?'Waiting for players to join.':players().some(r=>choiceFor(r,g)===null)?`Waiting for ${players().filter(r=>choiceFor(r,g)===null).length} player${players().filter(r=>choiceFor(r,g)===null).length===1?'':'s'} to select a bingo card.`:'Everyone has selected a bingo card. Ready to draw!'}</p><div class="divider"></div><strong class="small">CALLED · ${g.called.length}/${categories[g.category].length}</strong><div class="called canva-list" style="margin-top:10px">${g.called.slice().reverse().map(x=>`<span>${esc(x)}</span>`).join('')||'<span>None yet</span>'}</div></section>`:''}
- ${g.mode==='trivia'?`<section class="panel canva-panel"><h3>Trivia desk</h3><p class="small">Each question allows 45 seconds. Answers appear automatically when time runs out.</p><button id="next-question" class="button gold canva-button" ${g.pending||g.questionIndex>=TRIVIA_LENGTH-1||g.questionIndex>=0&&!questionExpired(g)?'disabled':''}>${icon('arrow-right')} ${g.questionIndex<0?'Ask first question':'Next question'}</button><button id="end-trivia" class="button secondary canva-button" style="margin-top:9px" ${g.questionIndex!==TRIVIA_LENGTH-1||!questionExpired(g)?'disabled':''}>Finish & crown winner</button><div class="divider"></div><h3>Leaderboard</h3>${scoreboard(g)}</section>`:''}
+ ${g.mode==='trivia'?`<section class="panel canva-panel"><h3>Trivia desk</h3><p class="small">Each question allows 30 seconds. Answers appear automatically when time runs out.</p><button id="next-question" class="button gold canva-button" ${g.pending||g.questionIndex>=TRIVIA_LENGTH-1||g.questionIndex>=0&&!questionExpired(g)?'disabled':''}>${icon('arrow-right')} ${g.questionIndex<0?'Ask first question':'Next question'}</button><button id="end-trivia" class="button secondary canva-button" style="margin-top:9px" ${g.questionIndex!==TRIVIA_LENGTH-1||!questionExpired(g)?'disabled':''}>Finish & crown winner</button><div class="divider"></div><h3>Leaderboard</h3>${scoreboard(g)}</section>`:''}
  ${g.mode==='winner'&&g.nextChoice?`<section class="panel canva-panel"><h3>Next round</h3><p class="small">The winner selected ${esc(g.nextChoice)}.</p><button id="play-next" class="button gold canva-button">Launch next game</button></section>`:''}
  <section class="panel canva-panel"><h3>Announcement</h3><p class="small">Pop up a message on every joined player’s screen for 15 seconds.</p><label class="field" for="announcement-text">Message<input id="announcement-text" class="canva-input" maxlength="220" placeholder="A quick note for everyone" value="${esc(announcementDraft)}"></label><button id="send-announcement" class="button gold canva-button" style="margin-top:12px">${icon('bell')} Announce to players</button></section>
  <section class="panel canva-panel"><h3>Players · ${players().filter(r=>pdata(r).ready).length}/${players().length} ready</h3><div class="players canva-list">${players().map(r=>`<div class="player"><span>${esc(r.name)}</span><span class="ready-badge ${pdata(r).ready?'yes':''}">${pdata(r).ready?'Ready':'Not ready'}</span><button class="button sm outline canva-button remove-player" data-id="${esc(r.__backendId)}" aria-label="Remove ${esc(r.name)}">Remove</button></div>`).join('')||'<span class="small">No players yet</span>'}</div><div class="divider"></div><button id="reset-btn" class="button sm red canva-button">Reset whole event</button> <button id="renew-host" class="button sm outline canva-button">Keep hosting</button> <button id="release-btn" class="button sm outline canva-button">Release host role</button><p class="small">Host access expires after 3 minutes without renewal or a host action.</p></section>`;
@@ -348,23 +395,45 @@ function wire(g,p,isHost){
  document.querySelectorAll('[data-card]').forEach(b=>b.onclick=async()=>{if(!p||g.called.length||g.pending)return;await savePlayer(p,{cardIndex:Number(b.dataset.card),cardRound:g.round,marks:[],markRound:g.round},b)});
  document.querySelectorAll('[data-cell]').forEach(b=>b.onclick=async()=>{let i=Number(b.dataset.cell),items=card(choiceFor(p,g),g.category);if(!g.called.includes(items[i])||g.pending)return;let marks=marksFor(p,g);await savePlayer(p,{marks:marks.includes(i)?marks.filter(x=>x!==i):[...marks,i],markRound:g.round},b)});
  $('bingo-btn')?.addEventListener('click',async e=>{if(!p||!validClaim(p,g)||g.pending)return;await saveGame({pending:{clientId:identity,name:p.name,cardIndex:choiceFor(p,g),marks:marksFor(p,g)}},e.currentTarget)});
- if(!isHost){document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=async()=>{if(!p||g.pending||g.questionIndex<0||g.questionClosed||Date.now()-g.questionStarted>=45000)return;let a=pdata(p).answers||{},key=answerKey(g,g.questionIndex);if(a[key]!==undefined)return;await savePlayer(p,{answers:{...a,[key]:Number(b.dataset.answer)}},b)});document.querySelectorAll('.next-choice').forEach(b=>b.onclick=async()=>{if(!g.winner?.split(' & ').includes(p?.name)||g.nextChoice)return;await saveGame({nextChoice:b.dataset.mode},b)});return}
+ if(!isHost){document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=async()=>{if(!p||g.pending||g.questionIndex<0||g.questionClosed||Date.now()-g.questionStarted>=30000)return;let a=pdata(p).answers||{},key=answerKey(g,g.questionIndex);if(a[key]!==undefined)return;await savePlayer(p,{answers:{...a,[key]:Number(b.dataset.answer)}},b)});document.querySelectorAll('.next-choice').forEach(b=>b.onclick=async()=>{if(!g.winner?.split(' & ').includes(p?.name)||g.nextChoice)return;await saveGame({nextChoice:b.dataset.mode},b)});return}
  $('announcement-text')?.addEventListener('input',e=>{announcementDraft=e.target.value});
  $('send-announcement')?.addEventListener('click',async e=>{const text=$('announcement-text').value.trim();if(!text)return notify('Write an announcement first.');const existing=records.find(r=>r.record_type==='announcement');const payload=JSON.stringify({text,expiresAt:Date.now()+15000});const ok=existing?await write('update',existing,{payload,updated_at:now()},e.currentTarget):await write('create',null,record('announcement','latest','Host announcement',identity,{text,expiresAt:Date.now()+15000}),e.currentTarget);if(ok){announcementDraft='';$('announcement-text').value='';notify('Announcement sent to players for 15 seconds.')}});
- $('category-select')?.addEventListener('change',async e=>{if(g.pending)return;let v=e.target.value;await saveGame({...blank(),category:v,strategy:g.strategy,round:g.round+1},e.target)});
- $('strategy-select')?.addEventListener('change',async e=>{if(g.pending)return;await saveGame({...blank(),category:g.category,strategy:e.target.value,round:g.round+1},e.target)});
- $('start-bingo')?.addEventListener('click',async e=>{const category=$('category-select').value,strategy=$('strategy-select').value;const ok=await saveGame({...blank(),mode:'bingo',category,strategy,round:g.round+1},e.currentTarget);if(ok)await publishAnnouncement(`🎄 Bingo is ready!\nCategory: ${category}\nWinning pattern: ${ruleName[strategy]}`)});
- $('start-trivia')?.addEventListener('click',async e=>await saveGame({...blank(),mode:'trivia',category:$('category-select').value,strategy:$('strategy-select').value,round:g.round+1},e.currentTarget));
+ $('category-select')?.addEventListener('change',async e=>{if(g.pending)return;let v=e.target.value;await saveGame({...blank(),category:v,strategy:g.strategy,round:g.round+1,triviaUsed:g.triviaUsed||{}},e.target)});
+ $('strategy-select')?.addEventListener('change',async e=>{if(g.pending)return;await saveGame({...blank(),category:g.category,strategy:e.target.value,round:g.round+1,triviaUsed:g.triviaUsed||{}},e.target)});
+ $('start-bingo')?.addEventListener('click',async e=>{const category=$('category-select').value,strategy=$('strategy-select').value;const ok=await saveGame({...blank(),mode:'bingo',category,strategy,round:g.round+1,triviaUsed:g.triviaUsed||{}},e.currentTarget);if(ok)await publishAnnouncement(`🎄 Bingo is ready!\nCategory: ${category}\nWinning pattern: ${ruleName[strategy]}`)});
+ $('start-trivia')?.addEventListener('click',async e=>{
+  const category=$('category-select').value;
+  const used={...(g.triviaUsed||{})};
+  const already=new Set(used[category]||[]);
+  let available=triviaBank[category].filter(q=>!already.has(q.id));
+  // When all 100 have been used, begin a new cycle for this category.
+  if(available.length<TRIVIA_LENGTH){used[category]=[];already.clear();available=triviaBank[category].slice()}
+  const randomSeed=Math.floor(Math.random()*0x7fffffff);
+  // Select one unused question from each of ten difficulty tiers, easiest first.
+  const deck=[];
+  for(let level=1;level<=10;level++){
+   const tier=shuffle(available.filter(q=>q.difficulty===level),randomSeed+level);
+   if(tier.length)deck.push(tier[0]);
+  }
+  // Top up only if a tier is unexpectedly empty, without repeating a question.
+  if(deck.length<TRIVIA_LENGTH){
+   const picked=new Set(deck.map(q=>q.id));
+   deck.push(...shuffle(available.filter(q=>!picked.has(q.id)),randomSeed+101).slice(0,TRIVIA_LENGTH-deck.length));
+  }
+  deck.sort((a,b)=>a.difficulty-b.difficulty);
+  used[category]=[...(used[category]||[]),...deck.map(q=>q.id)];
+  await saveGame({...blank(),mode:'trivia',category,strategy:$('strategy-select').value,round:g.round+1,triviaDeck:deck.map(q=>q.id),triviaUsed:used},e.currentTarget);
+ });
  $('draw-btn')?.addEventListener('click',async e=>{const missingCards=players().filter(r=>choiceFor(r,g)===null);if(!players().length){notify('At least one player must join before the draw can begin.');return}if(missingCards.length){notify(`Waiting for ${missingCards.length} player${missingCards.length===1?'':'s'} to select a bingo card before the draw can begin.`);return}let remaining=categories[g.category].filter(x=>!g.called.includes(x));if(!remaining.length||g.pending||g.draw||spin)return;const button=e.currentTarget,item=remaining[Math.floor(Math.random()*remaining.length)],token=crypto.randomUUID();spin=true;sound('spin');button.disabled=true;let interval=setInterval(()=>{spinText=remaining[Math.floor(Math.random()*remaining.length)];let el=$('spin-item');if(el)el.textContent=spinText},95);try{if(!await saveGame({draw:{token,item}},button))return;await new Promise(resolve=>setTimeout(resolve,2400));spinText=item;await saveGame({called:[...g.called,item],draw:null},button)}finally{clearInterval(interval);spin=false;spinText='';render()}});
  $('next-question')?.addEventListener('click',async e=>{if(g.questionIndex>=TRIVIA_LENGTH-1||g.questionIndex>=0&&!questionExpired(g))return;await saveGame({questionIndex:g.questionIndex+1,questionStarted:Date.now(),questionClosed:false},e.currentTarget)});
  $('end-trivia')?.addEventListener('click',async e=>{if(g.questionIndex!==TRIVIA_LENGTH-1||!questionExpired(g))return;let ranked=players().map(r=>({name:r.name,points:score(r,g)})).sort((a,b)=>b.points-a.points),top=ranked[0]?.points??0,winners=ranked.filter(r=>r.points===top).map(r=>r.name);await saveGame({mode:'winner',winner:winners.length?winners.join(' & '):'Everyone',nextChoice:null,questionClosed:true},e.currentTarget)});
  $('approve-btn')?.addEventListener('click',async e=>{let caller=players().find(r=>r.client_id===g.pending?.clientId);if(!caller||!validClaim(caller,g))return notify('The card does not meet the selected rule. Reject this claim instead.');await saveGame({mode:'winner',winner:g.pending.name,nextChoice:null,pending:null},e.currentTarget)});
  $('reject-btn')?.addEventListener('click',async e=>await saveGame({pending:null},e.currentTarget));
- $('play-next')?.addEventListener('click',async e=>await saveGame({...blank(),mode:g.nextChoice,category:g.category,strategy:g.strategy,round:g.round+1},e.currentTarget));
+ $('play-next')?.addEventListener('click',async e=>await saveGame({...blank(),mode:g.nextChoice,category:g.category,strategy:g.strategy,round:g.round+1,triviaUsed:g.triviaUsed||{}},e.currentTarget));
  document.querySelectorAll('.remove-player').forEach(b=>b.onclick=async()=>{let row=players().find(r=>r.__backendId===b.dataset.id);if(row)await write('delete',row,null,b)});
  $('renew-host')?.addEventListener('click',async e=>{const h=hostRow();if(h&&owner())await write('update',h,{updated_at:now()},e.currentTarget)});
  $('release-btn')?.addEventListener('click',async e=>{let h=hostRow();if(h&&owner())await write('delete',h,null,e.currentTarget)});
- $('reset-btn')?.addEventListener('click',e=>{overlay.innerHTML=`<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="reset-title"><div class="modal"><h2 id="reset-title">Reset the entire festival?</h2><p>This removes the game, players, and host position. Everyone will need to join again.</p><div class="row" style="justify-content:center"><button id="confirm-reset" class="button red canva-button">Yes, reset everything</button><button id="cancel-reset" class="button secondary canva-button">Cancel</button></div></div></div>`;$('cancel-reset').onclick=()=>render();$('confirm-reset').onclick=async ev=>{let button=ev.currentTarget;button.disabled=true;button.textContent='Resetting…';for(const row of [...records]){const result=await window.dataSdk.delete(row);if(!result.isOk){notify('Could not confirm the full reset. Check the remaining players and game before trying again.');render();return}}notify('Game reset.');render()}});
+ $('reset-btn')?.addEventListener('click',e=>{overlay.innerHTML=`<div class="overlay" role="dialog" aria-modal="true" aria-labelledby="reset-title"><div class="modal"><h2 id="reset-title">Reset the entire festival?</h2><p>This removes the game, players, and host position. Everyone will need to join again.</p><div class="row" style="justify-content:center"><button id="confirm-reset" class="button red canva-button">Yes, reset everything</button><button id="cancel-reset" class="button secondary canva-button">Cancel</button></div></div></div>`;$('cancel-reset').onclick=()=>render();$('confirm-reset').onclick=async ev=>{let button=ev.currentTarget;button.disabled=true;button.textContent='Resetting…';for(const row of [...records]){const result=await window.dataSdk.delete(row);if(!result.isOk){notify('Could not confirm the full reset. Check the remaining players and game before trying again.');render();return}}notify('Festival reset.');render()}});
 }
 let hasReceivedInitialSnapshot=false;
 function updateHeaderOnly(){
@@ -405,7 +474,7 @@ async function init(){ready=false;app.innerHTML='<div class="empty"><div class="
 // Keep the host record when the tab closes or refreshes. The 3-minute host lease
 // still expires naturally, and the same browser can reclaim its existing identity.
 
-document.addEventListener('DOMContentLoaded',()=>{init();tick=setInterval(()=>{if(!ready)return;renderAnnouncement();if(hostRow()&&!activeHost()){if(owner()||document.getElementById('renew-host')||!document.getElementById('become-host')&&!document.getElementById('claim-btn'))render()}let g=game();if(g.mode==='trivia'&&g.questionIndex>=0){let remaining=Math.max(0,45-Math.floor((Date.now()-g.questionStarted)/1000));let el=document.getElementById('timer');if(el){const wasWaiting=el.textContent!=='Time!';el.textContent=remaining?remaining+'s':'Time!';const timeKey=`${g.round}:${g.questionIndex}:${g.questionStarted}:${remaining}`;if(remaining<=5&&lastTimeKey!==timeKey){sound(remaining===0?'expired':'tick');lastTimeKey=timeKey}if(remaining===0&&wasWaiting)render()}}},1000)});
+document.addEventListener('DOMContentLoaded',()=>{init();tick=setInterval(()=>{if(!ready)return;renderAnnouncement();if(hostRow()&&!activeHost()){if(owner()||document.getElementById('renew-host')||!document.getElementById('become-host')&&!document.getElementById('claim-btn'))render()}let g=game();if(g.mode==='trivia'&&g.questionIndex>=0){let remaining=Math.max(0,30-Math.floor((Date.now()-g.questionStarted)/1000));let el=document.getElementById('timer');if(el){const wasWaiting=el.textContent!=='Time!';el.textContent=remaining?remaining+'s':'Time!';const timeKey=`${g.round}:${g.questionIndex}:${g.questionStarted}:${remaining}`;if(remaining<=5&&lastTimeKey!==timeKey){sound(remaining===0?'expired':'tick');lastTimeKey=timeKey}if(remaining===0&&wasWaiting)render()}}},1000)});
 </script>
  </body>
 </html>
