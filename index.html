@@ -227,42 +227,127 @@ const trivia={
 // the bank; the remaining questions use distinct clues drawn from that category's entries.
 // The question IDs are stable so the game can remember which ones have already been used.
 const triviaBank={};
-const triviaNouns={
- "Christmas music":"Christmas song",
- "Holiday movies":"holiday movie",
- "Holiday shows":"holiday show or special",
- "Holiday things":"holiday item or tradition",
- "SBS at TXST":"SBS or Texas State term",
- "TXST spirit":"Texas State tradition or place"
+const authoredTrivia={
+"Christmas music":[
+  ["Who wrote the melody commonly used for the carol “What Child Is This?”", "William Chatterton Dix", ["William Chatterton Dix", "Isaac Watts", "Charles Wesley", "John Newton"]],
+  ["Which singer released the holiday album “Merry Christmas” in 1994?", "Mariah Carey", ["Mariah Carey", "Celine Dion", "Whitney Houston", "Toni Braxton"]],
+  ["“Carol of the Bells” is based on a Ukrainian song traditionally sung to celebrate what?", "The New Year", ["The New Year", "The winter solstice", "Christmas Eve", "The harvest"]],
+  ["Which instrument opens the classic recording of “Little Drummer Boy” with its signature rhythm?", "A drum", ["A drum", "A trumpet", "A piano", "A harp"]],
+  ["Who recorded the 1957 hit “Jingle Bell Rock”?", "Bobby Helms", ["Bobby Helms", "Brenda Lee", "Bing Crosby", "Gene Autry"]],
+  ["Which holiday song was originally written for the film “Holiday Inn”?", "White Christmas", ["White Christmas", "Silver Bells", "The Christmas Song", "Have Yourself a Merry Little Christmas"]],
+  ["Which singer is strongly associated with the recording of “Rockin’ Around the Christmas Tree”?", "Brenda Lee", ["Brenda Lee", "Darlene Love", "Patsy Cline", "Dolly Parton"]],
+  ["What is the original title of the song widely known as “The Christmas Song”?", "Merry Christmas to You", ["Merry Christmas to You", "Chestnuts Roasting", "A Christmas Wish", "The Holiday Song"]],
+  ["Which group released “Happy Xmas (War Is Over)” with John Lennon?", "The Plastic Ono Band", ["The Plastic Ono Band", "The Beatles", "Wings", "The Traveling Wilburys"]],
+  ["Which carol contains the Latin phrase “Gloria in excelsis Deo”?", "Angels We Have Heard on High", ["Angels We Have Heard on High", "O Come, O Come Emmanuel", "The First Noel", "Away in a Manger"]],
+  ["Which singer made “Santa Baby” a hit in 1953?", "Eartha Kitt", ["Eartha Kitt", "Ella Fitzgerald", "Peggy Lee", "Doris Day"]],
+  ["Which song was written by Irving Berlin and famously recorded by Bing Crosby?", "White Christmas", ["White Christmas", "I’ll Be Home for Christmas", "Silver Bells", "Blue Christmas"]],
+  ["“Fairytale of New York” was recorded by which band?", "The Pogues", ["The Pogues", "The Kinks", "The Clash", "The Dubliners"]],
+  ["Which composer wrote the music for the ballet “The Nutcracker”?", "Pyotr Ilyich Tchaikovsky", ["Pyotr Ilyich Tchaikovsky", "Igor Stravinsky", "Sergei Rachmaninoff", "Claude Debussy"]],
+  ["Which carol’s melody is often associated with the phrase “sleep in heavenly peace”?", "Silent Night", ["Silent Night", "O Holy Night", "Away in a Manger", "It Came Upon the Midnight Clear"]],
+  ["Which singer released “Christmas (Baby Please Come Home)” with the Darlene Love vocal?", "Darlene Love", ["Darlene Love", "Ronnie Spector", "Diana Ross", "Lesley Gore"]],
+],
+"Holiday movies":[
+  ["In “Home Alone 2,” which New York hotel does Kevin stay in?", "The Plaza Hotel", ["The Plaza Hotel", "The Waldorf Astoria", "The St. Regis", "The Pierre"]],
+  ["What is the name of the department store in “Miracle on 34th Street”?", "Macy’s", ["Macy’s", "Gimbels", "Bloomingdale’s", "Saks Fifth Avenue"]],
+  ["In “Elf,” what are the four main food groups according to Buddy?", "Candy, candy canes, candy corn and syrup", ["Candy, candy canes, candy corn and syrup", "Cookies, cocoa, candy and cake", "Syrup, spaghetti, gumdrops and pie", "Marshmallows, chocolate, peppermint and fudge"]],
+  ["Who plays George Bailey in “It’s a Wonderful Life”?", "James Stewart", ["James Stewart", "Henry Fonda", "Cary Grant", "Bing Crosby"]],
+  ["In “A Christmas Story,” what gift does Ralphie desperately want?", "A Red Ryder BB gun", ["A Red Ryder BB gun", "A bicycle", "A train set", "A football"]],
+  ["What is the name of the Grinch’s dog?", "Max", ["Max", "Sam", "Baxter", "Charlie"]],
+  ["In “The Santa Clause,” what is Scott Calvin’s son’s name?", "Charlie", ["Charlie", "Neil", "Ralphie", "Elliot"]],
+  ["Which actor voices the adult Kevin in the animated film “Klaus”?", "Jason Schwartzman", ["Jason Schwartzman", "Chris Pratt", "Tom Hanks", "Paul Rudd"]],
+  ["In “National Lampoon’s Christmas Vacation,” what is the last name of the family?", "Griswold", ["Griswold", "McCallister", "Parker", "Cratchit"]],
+  ["Which 2003 film follows multiple interconnected love stories in London?", "Love Actually", ["Love Actually", "The Holiday", "Last Holiday", "The Family Stone"]],
+  ["Who directed “The Nightmare Before Christmas”?", "Henry Selick", ["Henry Selick", "Tim Burton", "Henry C. Potter", "Brad Bird"]],
+  ["In “The Polar Express,” what is the first gift of Christmas?", "A silver bell", ["A silver bell", "A toy train", "A golden ticket", "A red scarf"]],
+  ["Which actor plays the prime minister in “Love Actually”?", "Hugh Grant", ["Hugh Grant", "Colin Firth", "Liam Neeson", "Alan Rickman"]],
+  ["In “The Muppet Christmas Carol,” who plays Ebenezer Scrooge?", "Michael Caine", ["Michael Caine", "Tim Curry", "Ian McKellen", "Patrick Stewart"]],
+  ["Which film features a boy named Nikolas who becomes associated with the origins of Santa Claus?", "A Boy Called Christmas", ["A Boy Called Christmas", "Klaus", "Arthur Christmas", "The Christmas Chronicles"]],
+  ["In “The Holiday,” which two actresses play the women who swap homes?", "Cameron Diaz and Kate Winslet", ["Cameron Diaz and Kate Winslet", "Julia Roberts and Sandra Bullock", "Reese Witherspoon and Jennifer Aniston", "Drew Barrymore and Lucy Liu"]],
+],
+"Holiday shows":[
+  ["In “Friends,” what animal costume does Ross wear to teach Ben about Hanukkah?", "An armadillo", ["An armadillo", "A reindeer", "A penguin", "A moose"]],
+  ["In “The Office” episode “Christmas Party,” what gift exchange does Michael change the rules to?", "Yankee Swap", ["Yankee Swap", "Secret Santa", "White Elephant", "Secret Snowflake"]],
+  ["Which “Doctor Who” actor first appeared as the Tenth Doctor in the 2005 Christmas special?", "David Tennant", ["David Tennant", "Matt Smith", "Peter Capaldi", "Christopher Eccleston"]],
+  ["In “Community,” the episode “Regional Holiday Music” parodies which TV musical comedy series?", "Glee", ["Glee", "High School Musical", "Smash", "Zoey’s Extraordinary Playlist"]],
+  ["What is the name of the miserly character in “A Christmas Carol”?", "Ebenezer Scrooge", ["Ebenezer Scrooge", "Bob Cratchit", "Jacob Marley", "Fezziwig"]],
+  ["Which stop-motion special features the characters Heat Miser and Snow Miser?", "The Year Without a Santa Claus", ["The Year Without a Santa Claus", "Rudolph the Red-Nosed Reindeer", "The Little Drummer Boy", "Santa Claus Is Comin’ to Town"]],
+  ["In “The Simpsons,” what is the name of the family dog introduced in the Christmas episode?", "Santa’s Little Helper", ["Santa’s Little Helper", "Snowball II", "Santasaurus", "Krusty’s Pup"]],
+  ["Which baking competition series has a holiday spin-off known as “The Great Christmas Bake Off”?", "The Great British Bake Off", ["The Great British Bake Off", "MasterChef", "Top Chef", "Chopped"]],
+  ["What is the name of the town where the classic “Rudolph the Red-Nosed Reindeer” special begins?", "Christmastown", ["Christmastown", "Northville", "Snowflake City", "Reindeer Ridge"]],
+  ["In “Ted Lasso,” what holiday does the team celebrate together in the episode “Carol of the Bells”?", "Christmas", ["Christmas", "Thanksgiving", "New Year’s Eve", "Boxing Day"]],
+  ["Which character hosts the annual holiday party in “The Office” episode “Christmas Party”?", "Michael Scott", ["Michael Scott", "Jim Halpert", "Dwight Schrute", "Andy Bernard"]],
+  ["Which 1966 animated special features Boris Karloff as narrator and voice of the Grinch?", "How the Grinch Stole Christmas!", ["How the Grinch Stole Christmas!", "Frosty the Snowman", "The Snowman", "The Little Drummer Boy"]],
+  ["In “Bob’s Burgers,” what is the name of the family’s restaurant?", "Bob’s Burgers", ["Bob’s Burgers", "The Belcher Grill", "Wonder Wharf Diner", "Jimmy Pesto’s"]],
+  ["Which holiday special features a young boy named Charlie Brown directing a Christmas play?", "A Charlie Brown Christmas", ["A Charlie Brown Christmas", "It’s Christmastime Again, Charlie Brown", "Be My Valentine, Charlie Brown", "The Mayflower Voyagers"]],
+  ["What is the name of the red-nosed reindeer’s elf friend in the 1964 TV special?", "Hermey", ["Hermey", "Yukon", "Clarice", "Bumble"]],
+  ["Which British sci-fi series traditionally airs special episodes around Christmas?", "Doctor Who", ["Doctor Who", "Black Mirror", "Sherlock", "The Crown"]],
+],
+"Holiday things":[
+  ["What is the botanical name of the plant commonly sold as a Christmas poinsettia?", "Euphorbia pulcherrima", ["Euphorbia pulcherrima", "Ilex aquifolium", "Viscum album", "Abies balsamea"]],
+  ["Which country is widely credited with popularizing the decorated Christmas tree tradition?", "Germany", ["Germany", "France", "Italy", "Norway"]],
+  ["What is the name for the four-week period leading up to Christmas in many Christian traditions?", "Advent", ["Advent", "Lent", "Epiphany", "Pentecost"]],
+  ["Which spice gives gingerbread much of its characteristic warm flavor?", "Ginger", ["Ginger", "Saffron", "Basil", "Coriander"]],
+  ["What does the word “Noel” derive from?", "A word meaning birth", ["A word meaning birth", "A word meaning snow", "A word meaning candle", "A word meaning gift"]],
+  ["Which evergreen plant is traditionally used to make kissing balls and wreaths?", "Mistletoe", ["Mistletoe", "Lavender", "Rosemary", "Ivy"]],
+  ["What is the name of the Jewish festival often occurring in December, known as the Festival of Lights?", "Hanukkah", ["Hanukkah", "Purim", "Passover", "Rosh Hashanah"]],
+  ["How many nights does Hanukkah last?", "Eight", ["Eight", "Seven", "Nine", "Twelve"]],
+  ["What is traditionally hidden inside a British Christmas pudding?", "A coin", ["A coin", "A bell", "A paper star", "A cinnamon stick"]],
+  ["Which country is associated with the Christmas tradition of eating KFC?", "Japan", ["Japan", "Canada", "Spain", "Brazil"]],
+  ["What is the name of the red-and-white striped candy often shaped like a hook?", "Candy cane", ["Candy cane", "Peppermint bark", "Rock candy", "Ribbon candy"]],
+  ["What is the name of the day after Christmas celebrated in the UK and several Commonwealth countries?", "Boxing Day", ["Boxing Day", "St. Stephen’s Eve", "Winter Day", "Goodwill Day"]],
+  ["Which reindeer name is also a word meaning “thunder” in German?", "Donner", ["Donner", "Blitzen", "Comet", "Cupid"]],
+  ["What traditional log-shaped dessert is also called a Yule log?", "Bûche de Noël", ["Bûche de Noël", "Panettone", "Stollen", "Pavlova"]],
+  ["Which holiday plant’s bright red leaves are actually modified leaves called bracts?", "Poinsettia", ["Poinsettia", "Holly", "Mistletoe", "Amaryllis"]],
+  ["What is the name of the calendar used to count down the days until Christmas?", "Advent calendar", ["Advent calendar", "Solstice calendar", "Yule chart", "Winter almanac"]],
+],
+"SBS at TXST":[
+  ["What does the abbreviation SBS stand for at Texas State?", "Student Business Services", ["Student Business Services", "Student Billing Support", "Student Budget Services", "State Business School"]],
+  ["Which document typically summarizes tuition, fees, payments and account activity?", "A billing statement", ["A billing statement", "A class schedule", "A degree audit", "A transcript"]],
+  ["What is the main purpose of a student payment plan?", "To divide eligible charges into scheduled payments", ["To divide eligible charges into scheduled payments", "To remove tuition charges", "To guarantee financial aid", "To change course grades"]],
+  ["What does an account balance represent?", "The amount owed or credited on an account", ["The amount owed or credited on an account", "The number of courses enrolled", "The student's GPA", "The number of campus visits"]],
+  ["What is a refund in a student account context?", "Money returned when an eligible credit balance is due to the student", ["Money returned when an eligible credit balance is due to the student", "A discount on textbooks", "A late fee reversal in every case", "A loan application"]],
+  ["Which office function helps students understand charges and payment options?", "Student account support", ["Student account support", "Campus recreation", "Residence life", "Athletics ticketing"]],
+  ["What does reconciling an account generally mean?", "Comparing records to confirm transactions and balances agree", ["Comparing records to confirm transactions and balances agree", "Deleting old transactions", "Changing a student's major", "Approving course substitutions"]],
+  ["Why is it important to meet a tuition payment deadline?", "To satisfy the university’s required payment arrangements by the due date", ["To satisfy the university’s required payment arrangements by the due date", "To guarantee a higher GPA", "To receive priority parking", "To waive all course fees"]],
+  ["What is an authorized user commonly allowed to do on a student billing account?", "Access specified billing information or make payments", ["Access specified billing information or make payments", "Register for classes as the student", "Change the student's grades", "Approve financial aid"]],
+  ["What does “past due” mean on an account?", "A required payment date has passed with an amount still unpaid", ["A required payment date has passed with an amount still unpaid", "The student has graduated", "A payment was made early", "The account has a zero balance"]],
+  ["Which action is best before contacting SBS about a charge?", "Review the billing statement and account activity", ["Review the billing statement and account activity", "Drop all classes", "Create a second student account", "Ignore the charge"]],
+  ["What is the purpose of a payment receipt?", "To document that a payment transaction was made", ["To document that a payment transaction was made", "To replace a transcript", "To confirm course attendance", "To change a payment deadline"]],
+  ["What does a returned payment usually indicate?", "A payment was rejected or reversed by the payment provider or bank", ["A payment was rejected or reversed by the payment provider or bank", "The student earned a refund automatically", "The tuition was waived", "The payment was transferred to a scholarship"]],
+  ["Which information should never be shared in a public game chat?", "Sensitive account or payment details", ["Sensitive account or payment details", "A favorite holiday song", "A team nickname", "A favorite campus tradition"]],
+  ["What is the purpose of customer service in a student business office?", "To help students understand processes and resolve account questions", ["To help students understand processes and resolve account questions", "To assign final grades", "To approve academic majors", "To schedule athletic events"]],
+  ["What does a payment confirmation help establish?", "That a payment was submitted or processed", ["That a payment was submitted or processed", "That all future charges are waived", "That a course is completed", "That a degree is awarded"]],
+],
+"TXST spirit":[
+  ["In what year was Texas State University founded?", "1899", ["1899", "1901", "1885", "1912"]],
+  ["What was Texas State originally named when it opened?", "Southwest Texas State Normal School", ["Southwest Texas State Normal School", "Texas State College", "San Marcos University", "South Central Texas Institute"]],
+  ["What are the official school colors of Texas State?", "Maroon and gold", ["Maroon and gold", "Blue and silver", "Red and black", "Purple and white"]],
+  ["What is the name of Texas State’s mascot?", "Boko the Bobcat", ["Boko the Bobcat", "Sam the Eagle", "Ranger the Ram", "Tex the Longhorn"]],
+  ["In which Texas city is the main Texas State campus located?", "San Marcos", ["San Marcos", "Austin", "San Antonio", "New Braunfels"]],
+  ["Which river runs through the Texas State campus area?", "San Marcos River", ["San Marcos River", "Guadalupe River", "Colorado River", "Brazos River"]],
+  ["What is the name of the historic central building often featured in Texas State imagery?", "Old Main", ["Old Main", "Jowers Hall", "Alkek Tower", "Strahan Hall"]],
+  ["What is the name of Texas State’s football stadium?", "Bobcat Stadium", ["Bobcat Stadium", "Memorial Stadium", "Strahan Stadium", "Old Main Field"]],
+  ["Which Texas State venue is home to Bobcat basketball?", "Strahan Arena", ["Strahan Arena", "Bobcat Stadium", "Sewell Park", "Alkek Library"]],
+  ["What is the university’s well-known rallying cry?", "Eat ’Em Up, Cats!", ["Eat ’Em Up, Cats!", "Hook ’Em, Bobcats!", "Go Maroon!", "Run the River!"]],
+  ["What is the name of the large library on the San Marcos campus?", "Alkek Library", ["Alkek Library", "Evans Library", "Sterry Library", "Jowers Library"]],
+  ["Which park along the San Marcos River is a popular campus gathering place?", "Sewell Park", ["Sewell Park", "Rio Vista Park", "Purgatory Creek", "City Park"]],
+  ["What is the name of the student union building at Texas State?", "LBJ Student Center", ["LBJ Student Center", "Old Main Center", "Strahan Student Hall", "Alkek Union"]],
+  ["Which nickname refers to Texas State students and athletic teams?", "Bobcats", ["Bobcats", "Longhorns", "Roadrunners", "Mustangs"]],
+  ["What is the name of the university’s campus in the Austin-area city of Round Rock?", "Texas State University Round Rock Campus", ["Texas State University Round Rock Campus", "Austin State Center", "Hill Country Campus", "Bobcat North"]],
+  ["What is the name of the Texas State homecoming tradition featuring a large bonfire?", "Bobcat Bonfire", ["Bobcat Bonfire", "Maroon March", "River Rally", "Gold Rush"]],
+],
 };
 function makeTriviaBank(){
  for(const category of Object.keys(categories)){
-  const curated=(trivia[category]||[]).map((q,i)=>Object.assign([...q],{id:`${category}:curated:${i}`,difficulty:1+i}));
-  const items=categories[category];
-  const noun=triviaNouns[category]||"entry";
-  const generated=[];
-  const templates=[
-   clue=>`Which ${noun} has “${clue}” in its title or name?`,
-   clue=>`Find the ${noun} whose name includes the word “${clue}.”`,
-   clue=>`Which entry in ${category} is identified by the word “${clue}”?`
-  ];
-  // 32 entries × 3 different question phrasings = 96 unique questions.
-  items.slice(0,32).forEach((answer,itemIndex)=>{
-   const words=answer.replace(/[’']/g,"").split(/\s+/).filter(Boolean);
-   const clue=words.slice().sort((a,b)=>b.length-a.length)[0]||answer;
-   templates.forEach((makeQuestion,variant)=>{
-    const distractors=items.filter(x=>x!==answer)
-      .sort((a,b)=>((a.length*7+itemIndex*13+variant*17)%37)-((b.length*7+itemIndex*13+variant*17)%37))
-      .slice(0,3);
-    const options=shuffle([answer,...distractors],itemIndex*97+variant*31+category.length);
-    generated.push(Object.assign([makeQuestion(clue),answer,options],{
-     id:`${category}:generated:${itemIndex}:${variant}`,
-     difficulty:Math.min(10,Math.floor((itemIndex*3+variant)/10)+1)
-    }));
-   });
-  });
-  // Exactly 100 questions per category: 4 original + 96 generated.
-  triviaBank[category]=[...curated,...generated].slice(0,100);
+  const originals=(trivia[category]||[]).map((q,i)=>Object.assign([...q],{
+   id:`${category}:original:${i}`,
+   difficulty:1
+  }));
+  const questions=(authoredTrivia[category]||[]).map((q,i)=>Object.assign([...q],{
+   id:`${category}:authored:${i}`,
+   difficulty:Math.min(10,Math.floor((i+4)/2)+1)
+  }));
+  triviaBank[category]=[...originals,...questions];
  }
 }
 makeTriviaBank();
