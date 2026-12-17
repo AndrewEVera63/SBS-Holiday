@@ -303,7 +303,13 @@ const activeHost=()=>{const h=hostRow();return h&&Date.now()-Date.parse(h.update
 const MAX_PLAYERS=25;
 const players=()=>records.filter(r=>r.record_type==='player');
 const me=()=>players().find(r=>r.client_id===identity);
-const game=()=>{try{return {...blank(),...JSON.parse(gameRow()?.payload||'{}')}}catch{return blank()}};
+const game=()=>{
+ try{
+  const g={...blank(),...JSON.parse(gameRow()?.payload||'{}')};
+  if(!Object.prototype.hasOwnProperty.call(categories,g.category))g.category=Object.keys(categories)[0];
+  return g;
+ }catch{return blank()}
+};
 const pdata=r=>{try{return JSON.parse(r?.payload||'{}')}catch{return {}}};
 const owner=()=>activeHost()?.client_id===identity;
 function notify(s){document.getElementById('message').textContent=s}
@@ -348,7 +354,13 @@ function render(){
  }
  app.innerHTML=html;
  app.classList.add('has-rendered');
- app.querySelectorAll('input[id],textarea[id],select[id]').forEach(el=>{if(Object.prototype.hasOwnProperty.call(savedFields,el.id))el.value=savedFields[el.id]});
+ app.querySelectorAll('input[id],textarea[id],select[id]').forEach(el=>{
+  if(!Object.prototype.hasOwnProperty.call(savedFields,el.id))return;
+  const saved=savedFields[el.id];
+  if(el.tagName==='SELECT'){
+   if(Array.from(el.options).some(option=>option.value===saved))el.value=saved;
+  }else el.value=saved;
+ });
  overlay.innerHTML=overlayContent(g,p,isHost);renderAnnouncement();wire(g,p,isHost);if(p&&!isHost&&g.mode==='bingo')syncPlayerDraw(g,p);if(window.lucide)lucide.createIcons();
  if(focusedId){const nextFocus=document.getElementById(focusedId);if(nextFocus)nextFocus.focus({preventScroll:true})}
  window.scrollTo({top:scrollY,behavior:'instant'});
@@ -392,7 +404,18 @@ function wire(g,p,isHost){
  $('claim-btn')?.addEventListener('click',async e=>{let name=$('host-name').value.trim();if(!name)return notify('Please enter a host name.');await claimHost(name,e.currentTarget)});
  $('become-host')?.addEventListener('click',async e=>{if(!p)return;await claimHost(p.name,e.currentTarget)});
  $('ready-toggle')?.addEventListener('click',async e=>{if(!p)return;await savePlayer(p,{ready:!pdata(p).ready},e.currentTarget)});
- document.querySelectorAll('[data-card]').forEach(b=>b.onclick=async()=>{if(!p||g.called.length||g.pending)return;await savePlayer(p,{cardIndex:Number(b.dataset.card),cardRound:g.round,marks:[],markRound:g.round},b)});
+ document.querySelectorAll('[data-card]').forEach(b=>b.onclick=async()=>{
+  if(!p||g.called.length||g.pending)return;
+  const cardIndex=Number(b.dataset.card);
+  const ok=await savePlayer(p,{cardIndex,cardRound:g.round,marks:[],markRound:g.round},b);
+  if(ok){
+   const current=players().find(row=>row.client_id===identity);
+   if(current){
+    current.payload=JSON.stringify({...pdata(current),cardIndex,cardRound:g.round,marks:[],markRound:g.round});
+    render();
+   }
+  }
+ });
  document.querySelectorAll('[data-cell]').forEach(b=>b.onclick=async()=>{let i=Number(b.dataset.cell),items=card(choiceFor(p,g),g.category);if(!g.called.includes(items[i])||g.pending)return;let marks=marksFor(p,g);await savePlayer(p,{marks:marks.includes(i)?marks.filter(x=>x!==i):[...marks,i],markRound:g.round},b)});
  $('bingo-btn')?.addEventListener('click',async e=>{if(!p||!validClaim(p,g)||g.pending)return;await saveGame({pending:{clientId:identity,name:p.name,cardIndex:choiceFor(p,g),marks:marksFor(p,g)}},e.currentTarget)});
  if(!isHost){document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=async()=>{if(!p||g.pending||g.questionIndex<0||g.questionClosed||Date.now()-g.questionStarted>=30000)return;let a=pdata(p).answers||{},key=answerKey(g,g.questionIndex);if(a[key]!==undefined)return;await savePlayer(p,{answers:{...a,[key]:Number(b.dataset.answer)}},b)});document.querySelectorAll('.next-choice').forEach(b=>b.onclick=async()=>{if(!g.winner?.split(' & ').includes(p?.name)||g.nextChoice)return;await saveGame({nextChoice:b.dataset.mode},b)});return}
@@ -400,9 +423,9 @@ function wire(g,p,isHost){
  $('send-announcement')?.addEventListener('click',async e=>{const text=$('announcement-text').value.trim();if(!text)return notify('Write an announcement first.');const existing=records.find(r=>r.record_type==='announcement');const payload=JSON.stringify({text,expiresAt:Date.now()+15000});const ok=existing?await write('update',existing,{payload,updated_at:now()},e.currentTarget):await write('create',null,record('announcement','latest','Host announcement',identity,{text,expiresAt:Date.now()+15000}),e.currentTarget);if(ok){announcementDraft='';$('announcement-text').value='';notify('Announcement sent to players for 15 seconds.')}});
  $('category-select')?.addEventListener('change',async e=>{if(g.pending)return;let v=e.target.value;await saveGame({...blank(),category:v,strategy:g.strategy,round:g.round+1,triviaUsed:g.triviaUsed||{}},e.target)});
  $('strategy-select')?.addEventListener('change',async e=>{if(g.pending)return;await saveGame({...blank(),category:g.category,strategy:e.target.value,round:g.round+1,triviaUsed:g.triviaUsed||{}},e.target)});
- $('start-bingo')?.addEventListener('click',async e=>{const category=$('category-select').value,strategy=$('strategy-select').value;const ok=await saveGame({...blank(),mode:'bingo',category,strategy,round:g.round+1,triviaUsed:g.triviaUsed||{}},e.currentTarget);if(ok)await publishAnnouncement(`🎄 Bingo is ready!\nCategory: ${category}\nWinning pattern: ${ruleName[strategy]}`)});
+ $('start-bingo')?.addEventListener('click',async e=>{const category=Object.prototype.hasOwnProperty.call(categories,$('category-select')?.value)?$('category-select').value:Object.keys(categories)[0],strategy=$('strategy-select').value;const ok=await saveGame({...blank(),mode:'bingo',category,strategy,round:g.round+1,triviaUsed:g.triviaUsed||{}},e.currentTarget);if(ok)await publishAnnouncement(`🎄 Bingo is ready!\nCategory: ${category||Object.keys(categories)[0]}\nWinning pattern: ${ruleName[strategy]||ruleName.line}`)});
  $('start-trivia')?.addEventListener('click',async e=>{
-  const category=$('category-select').value;
+  const category=Object.prototype.hasOwnProperty.call(categories,$('category-select')?.value)?$('category-select').value:Object.keys(categories)[0];
   const used={...(g.triviaUsed||{})};
   const already=new Set(used[category]||[]);
   let available=triviaBank[category].filter(q=>!already.has(q.id));
